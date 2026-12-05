@@ -33,6 +33,7 @@ nav:
       - Configuration: configuration-file.md
       - Running KICS: running-kics.md
       - Results: results.md
+      - Baseline Suppressions: baseline-suppressions.md
       - Platforms: platforms.md
       - Utilities: utilities.md
       - Architecture: architecture.md
