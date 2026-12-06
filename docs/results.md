@@ -1008,6 +1008,48 @@ KICS displays the results in CLI. For detailed information, you can use `-v --lo
 
 ![image](https://user-images.githubusercontent.com/74001161/161743565-f98cb076-e708-4754-8f9a-f1dbed82837b.png)
 
+## Confidence Scoring and Triage
+
+Every result is assigned a deterministic confidence score from 0 to 100 before
+any report is rendered. The score combines two axes:
+
+- **Evidence strength**: presence of a search key, actual and expected values,
+  search value, located line and issue type. Missing evidence lowers the score;
+  contradictory evidence (actual state matching the expected state) applies a
+  penalty and can never be ranked above `MEDIUM`.
+- **Path reachability**: `REACHABLE` when a concrete line and resource path are
+  known, `PARTIAL` when only a path/resource identity is known, `UNREACHABLE`
+  otherwise.
+
+Results are mapped to ordered tiers and sorted so operators always triage the
+most trustworthy findings first:
+
+| Tier   | Score range | Meaning                                              |
+|--------|-------------|------------------------------------------------------|
+| `HIGH` | 80-100      | Complete, non-contradictory and reachable evidence   |
+| `MEDIUM` | 50-79     | Partial evidence or a capped/contradictory finding   |
+| `LOW`  | 20-49       | Weak evidence, needs manual validation               |
+| `NONE` | 0-19        | No usable evidence, effectively unsubstantiated     |
+
+Several findings on the same resource (same file, resource type and name)
+progressively dilute each other's score, which is reported as
+`resource_repeats`. Equal confidence is broken deterministically by tier,
+score, contradiction flag, evidence count, reachability, severity, query name,
+file and line so output ordering never changes between runs.
+
+The **query-evidence-confidence-tier table** is available in every JSON report
+under `confidence_table.entries`, with aggregate counts under
+`confidence_counters` and `confidence_table.tier_counters`. Each result file
+also carries `confidence_score`, `confidence_tier`, `confidence_reachability`,
+`evidence_count`, `contradiction` and `resource_repeats`, and CSV reports
+expose the same columns.
+
+Low confidence results (`LOW` and `NONE`) remain in the report but are isolated
+from the main CLI triage output and duplicated under
+`low_confidence_queries`; the console prints a dedicated
+`Low Confidence Results (isolated)` section. Confidence computation for 100,000
+results completes in well under one second.
+
 # Exit Status Code
 
 ## Results Status Code

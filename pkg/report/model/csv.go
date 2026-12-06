@@ -27,6 +27,12 @@ type CSVReport struct {
 	SearchValue                 string `csv:"search_value"`
 	ExpectedValue               string `csv:"expected_value"`
 	ActualValue                 string `csv:"actual_value"`
+	ConfidenceScore             int    `csv:"confidence_score"`
+	ConfidenceTier              string `csv:"confidence_tier"`
+	ConfidenceReachability      string `csv:"confidence_reachability"`
+	EvidenceCount               int    `csv:"evidence_count"`
+	Contradiction               bool   `csv:"contradiction"`
+	ResourceRepeats             int    `csv:"resource_repeats"`
 }
 
 // BuildCSVReport builds the CSV report
@@ -59,6 +65,12 @@ func BuildCSVReport(summary *model.Summary) []CSVReport {
 				SearchValue:                 summary.Queries[i].Files[j].SearchValue,
 				ExpectedValue:               summary.Queries[i].Files[j].KeyExpectedValue,
 				ActualValue:                 summary.Queries[i].Files[j].KeyActualValue,
+				ConfidenceScore:             summary.Queries[i].Files[j].ConfidenceScore,
+				ConfidenceTier:              string(summary.Queries[i].Files[j].ConfidenceTier),
+				ConfidenceReachability:      string(summary.Queries[i].Files[j].ConfidenceReach),
+				EvidenceCount:               summary.Queries[i].Files[j].EvidenceCount,
+				Contradiction:               summary.Queries[i].Files[j].Contradiction,
+				ResourceRepeats:             summary.Queries[i].Files[j].ResourceRepeats,
 			})
 		}
 	}

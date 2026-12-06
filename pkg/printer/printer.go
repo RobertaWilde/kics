@@ -111,58 +111,15 @@ func PrintResult(summary *model.Summary, printer *Printer, usingCustomQueries bo
 	fmt.Print("\n\n")
 	for index := range summary.Queries {
 		idx := len(summary.Queries) - index - 1
-		if summary.Queries[idx].Severity == model.SeverityTrace {
+		query := summary.Queries[idx]
+		if query.Severity == model.SeverityTrace {
 			continue
 		}
-
-		fmt.Printf(
-			"%s, Severity: %s, Results: %d\n",
-			printer.PrintBySev(summary.Queries[idx].QueryName, string(summary.Queries[idx].Severity)),
-			printer.PrintBySev(string(summary.Queries[idx].Severity), string(summary.Queries[idx].Severity)),
-			len(summary.Queries[idx].Files),
-		)
-
-		if summary.Queries[idx].Experimental {
-			fmt.Println("Note: this is an experimental query")
-		}
-
-		if !printer.minimal {
-			if summary.Queries[idx].CISDescriptionID != "" {
-				fmt.Printf("%s %s\n", printer.Bold("Description ID:"), summary.Queries[idx].CISDescriptionIDFormatted)
-				fmt.Printf("%s %s\n", printer.Bold("Title:"), summary.Queries[idx].CISDescriptionTitle)
-				fmt.Printf("%s %s\n", printer.Bold("Description:"), summary.Queries[idx].CISDescriptionTextFormatted)
-			} else {
-				fmt.Printf("%s %s\n", printer.Bold("Description:"), summary.Queries[idx].Description)
-			}
-			fmt.Printf("%s %s\n", printer.Bold("Platform:"), summary.Queries[idx].Platform)
-
-			if summary.Queries[idx].CWE != "" {
-				fmt.Printf("%s %s\n", printer.Bold("CWE:"), summary.Queries[idx].CWE)
-			}
-
-			if summary.Queries[idx].RiskScore != "" {
-				fmt.Printf("%s %s\n", printer.Bold("Risk Score:"), summary.Queries[idx].RiskScore)
-			}
-
-			// checks if should print queries URL DOCS based on the use of custom queries and invalid ids
-			if !usingCustomQueries && validQueryID(summary.Queries[idx].QueryID) {
-				queryURLId := summary.Queries[idx].QueryID
-				queryURLPlatform := strings.ToLower(summary.Queries[idx].Platform)
-
-				if queryURLPlatform == common && strings.Contains(strings.ToLower(summary.Queries[idx].QueryName), "passwords and secrets") {
-					queryURLId = "a88baa34-e2ad-44ea-ad6f-8cac87bc7c71"
-				}
-
-				fmt.Printf("%s %s\n\n",
-					printer.Bold("Learn more about this vulnerability:"),
-					fmt.Sprintf("https://docs.kics.io/latest/queries/%s-queries/%s%s",
-						queryURLPlatform,
-						normalizeURLCloudProvider(summary.Queries[idx].CloudProvider),
-						queryURLId))
-			}
-		}
-		printFiles(&summary.Queries[idx], printer)
+		printQuery(query, summary, printer, usingCustomQueries)
 	}
+
+	printLowConfidence(summary, printer)
+
 	if !consoleFlags.GetBoolFlag(consoleFlags.VerboseFlag) {
 		fmt.Print("\nResults Summary:\n")
 		printFMTSeverityCounter(model.SeverityCritical, summary.SeverityCounters[model.SeverityCritical], printer.Critical)
@@ -171,6 +128,9 @@ func PrintResult(summary *model.Summary, printer *Printer, usingCustomQueries bo
 		printFMTSeverityCounter(model.SeverityLow, summary.SeverityCounters[model.SeverityLow], printer.Low)
 		printFMTSeverityCounter(model.SeverityInfo, summary.SeverityCounters[model.SeverityInfo], printer.Info)
 		fmt.Printf("TOTAL: %d\n\n", summary.TotalCounter)
+		if confidenceAnnotated(summary) {
+			printConfidenceCounters(summary)
+		}
 	}
 	log.Info().Msg("--- Parsing Summary ---")
 	log.Info().Msgf("Scanned Files: %d", summary.ScannedFiles)
@@ -188,10 +148,80 @@ func PrintResult(summary *model.Summary, printer *Printer, usingCustomQueries bo
 			return err
 		}
 	}
+	if confidenceAnnotated(summary) && len(summary.ConfidenceTable.Entries) > 0 {
+		if err := printConfidenceTable(summary); err != nil {
+			return err
+		}
+	}
 
 	log.Info().Msg("Inspector stopped")
 
 	return nil
+}
+
+func printQuery(query model.QueryResult, summary *model.Summary,
+	printer *Printer, usingCustomQueries bool) {
+	visibleFiles := countConfidentFiles(query.Files)
+	if visibleFiles == 0 {
+		// Every result of this query was isolated as low confidence; it is
+		// rendered in the dedicated low confidence section instead.
+		return
+	}
+
+	fmt.Printf(
+		"%s, Severity: %s, Results: %d\n",
+		printer.PrintBySev(query.QueryName, string(query.Severity)),
+		printer.PrintBySev(string(query.Severity), string(query.Severity)),
+		visibleFiles,
+	)
+	if confidenceAnnotated(summary) {
+		fmt.Printf("Confidence: %s (score %d)\n", query.ConfidenceTier, query.ConfidenceScore)
+	}
+
+	if query.Experimental {
+		fmt.Println("Note: this is an experimental query")
+	}
+
+	if !printer.minimal {
+		printQueryDetails(query, printer, usingCustomQueries)
+	}
+	printFiles(&query, printer, true)
+}
+
+func printQueryDetails(query model.QueryResult, printer *Printer, usingCustomQueries bool) {
+	if query.CISDescriptionID != "" {
+		fmt.Printf("%s %s\n", printer.Bold("Description ID:"), query.CISDescriptionIDFormatted)
+		fmt.Printf("%s %s\n", printer.Bold("Title:"), query.CISDescriptionTitle)
+		fmt.Printf("%s %s\n", printer.Bold("Description:"), query.CISDescriptionTextFormatted)
+	} else {
+		fmt.Printf("%s %s\n", printer.Bold("Description:"), query.Description)
+	}
+	fmt.Printf("%s %s\n", printer.Bold("Platform:"), query.Platform)
+
+	if query.CWE != "" {
+		fmt.Printf("%s %s\n", printer.Bold("CWE:"), query.CWE)
+	}
+
+	if query.RiskScore != "" {
+		fmt.Printf("%s %s\n", printer.Bold("Risk Score:"), query.RiskScore)
+	}
+
+	// checks if should print queries URL DOCS based on the use of custom queries and invalid ids
+	if !usingCustomQueries && validQueryID(query.QueryID) {
+		queryURLId := query.QueryID
+		queryURLPlatform := strings.ToLower(query.Platform)
+
+		if queryURLPlatform == common && strings.Contains(strings.ToLower(query.QueryName), "passwords and secrets") {
+			queryURLId = "a88baa34-e2ad-44ea-ad6f-8cac87bc7c71"
+		}
+
+		fmt.Printf("%s %s\n\n",
+			printer.Bold("Learn more about this vulnerability:"),
+			fmt.Sprintf("https://docs.kics.io/latest/queries/%s-queries/%s%s",
+				queryURLPlatform,
+				normalizeURLCloudProvider(query.CloudProvider),
+				queryURLId))
+	}
 }
 
 func printFMTSeverityCounter(severity string, counter int, printColor color.RGBColor) {
@@ -218,16 +248,31 @@ func prettyPrintResultsTable(summary *model.Summary) error {
 	var buf bytes.Buffer
 	writer := tabwriter.NewWriter(&buf, 0, 0, spacesInTab, ' ', tabwriter.TabIndent)
 
-	if _, err := writer.Write([]byte("--- Queries Summary ---\nPlatform\tQuery Name\tSeverity\tCWE\tResults\n \t \t \t \t \n")); err != nil {
+	header := "--- Queries Summary ---\nPlatform\tQuery Name\tSeverity\tCWE\tResults"
+	if confidenceAnnotated(summary) {
+		header += "\tConfidence"
+	}
+	header += "\n"
+	if _, err := writer.Write([]byte(header)); err != nil {
 		return err
 	}
 	for idx := range summary.Queries {
-		if _, err := fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%d\n",
+		if _, err := fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%d",
 			summary.Queries[idx].Platform,
 			summary.Queries[idx].QueryName,
 			string(summary.Queries[idx].Severity),
 			summary.Queries[idx].CWE,
 			len(summary.Queries[idx].Files)); err != nil {
+			return err
+		}
+		if confidenceAnnotated(summary) {
+			if _, err := fmt.Fprintf(writer, "\t%s (%d)",
+				summary.Queries[idx].ConfidenceTier,
+				summary.Queries[idx].ConfidenceScore); err != nil {
+				return err
+			}
+		}
+		if _, err := writer.Write([]byte("\n")); err != nil {
 			return err
 		}
 	}
@@ -238,10 +283,26 @@ func prettyPrintResultsTable(summary *model.Summary) error {
 	return nil
 }
 
-func printFiles(query *model.QueryResult, printer *Printer) {
+func printFiles(query *model.QueryResult, printer *Printer, confidentOnly bool) {
+	displayed := 0
 	for fileIdx := range query.Files {
-		fmt.Printf("\t%s %s:%s\n", printer.PrintBySev(fmt.Sprintf("[%d]:", fileIdx+1), string(query.Severity)),
+		if confidentOnly && isLowConfidence(query.Files[fileIdx].ConfidenceTier) {
+			continue
+		}
+		displayed++
+		label := fmt.Sprintf("[%d]:", displayed)
+		fmt.Printf("\t%s %s:%s\n", printer.PrintBySev(label, string(query.Severity)),
 			query.Files[fileIdx].FileName, printer.Success.Sprint(query.Files[fileIdx].Line))
+		if query.Files[fileIdx].ConfidenceTier != "" {
+			fmt.Printf("\tConfidence: %s (score %d, evidence %d, %s)\n",
+				query.Files[fileIdx].ConfidenceTier,
+				query.Files[fileIdx].ConfidenceScore,
+				query.Files[fileIdx].EvidenceCount,
+				query.Files[fileIdx].ConfidenceReach)
+			if query.Files[fileIdx].Contradiction {
+				fmt.Println("\tWarning: contradictory evidence detected")
+			}
+		}
 		if !printer.minimal {
 			fmt.Println()
 			for _, line := range *query.Files[fileIdx].VulnLines {
@@ -257,6 +318,85 @@ func printFiles(query *model.QueryResult, printer *Printer) {
 			fmt.Print("\n\n")
 		}
 	}
+}
+
+func countConfidentFiles(files []model.VulnerableFile) int {
+	count := 0
+	for i := range files {
+		if !isLowConfidence(files[i].ConfidenceTier) {
+			count++
+		}
+	}
+	return count
+}
+
+func isLowConfidence(tier model.ConfidenceTier) bool {
+	// An empty tier means the summary was built without the confidence step
+	// (e.g. unit test fixtures): keep the legacy behaviour and show everything.
+	return tier == model.ConfidenceTierLow || tier == model.ConfidenceTierNone
+}
+
+func confidenceAnnotated(summary *model.Summary) bool {
+	return len(summary.ConfidenceTable.Entries) > 0
+}
+
+func printLowConfidence(summary *model.Summary, printer *Printer) {
+	if !confidenceAnnotated(summary) || len(summary.LowConfidenceQueries) == 0 {
+		return
+	}
+	fmt.Print("\n--- Low Confidence Results (isolated) ---\n")
+	for idx := range summary.LowConfidenceQueries {
+		query := summary.LowConfidenceQueries[idx]
+		fmt.Printf("%s, Severity: %s, Isolated Results: %d, Confidence: %s\n",
+			query.QueryName,
+			printer.PrintBySev(string(query.Severity), string(query.Severity)),
+			len(query.Files),
+			query.ConfidenceTier)
+		printFiles(&query, printer, false)
+	}
+}
+
+func printConfidenceCounters(summary *model.Summary) {
+	counters := summary.ConfidenceCounters
+	fmt.Print("\nConfidence Summary:\n")
+	fmt.Printf("HIGH: %d\nMEDIUM: %d\nLOW: %d\nNONE: %d\nISOLATED (LOW+NONE): %d\n\n",
+		counters.High, counters.Medium, counters.Low, counters.None, counters.LowConfidence)
+}
+
+// printConfidenceTable renders the query - evidence - confidence - tier table
+// directly in the console output, ordered by confidence, and mirrors the same
+// table to the structured logs.
+func printConfidenceTable(summary *model.Summary) error {
+	var buf bytes.Buffer
+	writer := tabwriter.NewWriter(&buf, 0, 0, spacesInTab, ' ', tabwriter.TabIndent)
+
+	if _, err := writer.Write([]byte("--- Query-Evidence-Confidence-Tier Table ---\n" +
+		"Query ID\tQuery Name\tFile:Line\tEvidence Count\tReachability\tContradiction\tResource Repeats\tScore\tTier\n" +
+		" \t \t \t \t \t \t \t \t \n")); err != nil {
+		return err
+	}
+	for idx := range summary.ConfidenceTable.Entries {
+		entry := summary.ConfidenceTable.Entries[idx]
+		if _, err := fmt.Fprintf(writer, "%s\t%s\t%s:%d\t%d\t%s\t%t\t%d\t%d\t%s\n",
+			entry.QueryID,
+			entry.QueryName,
+			entry.FileName,
+			entry.Line,
+			entry.EvidenceCount,
+			entry.Reachability,
+			entry.Contradiction,
+			entry.ResourceRepeats,
+			entry.ConfidenceScore,
+			entry.ConfidenceTier); err != nil {
+			return err
+		}
+	}
+	if err := writer.Flush(); err != nil {
+		return err
+	}
+	fmt.Print(buf.String())
+	log.Info().Msg(buf.String())
+	return nil
 }
 
 // SetupPrinter - configures stdout and log options with given FlagSet

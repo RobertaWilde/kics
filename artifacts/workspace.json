@@ -1,0 +1,17 @@
+{
+  "root": "/home/dev/feedback/uid69592",
+  "B": "/home/dev/feedback/uid69592",
+  "sha": "ade003c3c504bd9c29f738f9a941bc08418333dc",
+  "wslDistro": "Ubuntu-26.04",
+  "source": {
+    "owner": "Checkmarx",
+    "repo": "kics",
+    "sha": "ade003c3c504bd9c29f738f9a941bc08418333dc"
+  },
+  "fork": {
+    "owner": "RobertaWilde",
+    "repo": "kics",
+    "cloneUrl": "https://github.com/RobertaWilde/kics.git"
+  },
+  "at": "2026-12-05T23:09:43.540Z"
+}

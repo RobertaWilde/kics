@@ -21,22 +21,28 @@ type SeveritySummary struct {
 
 // VulnerableFile contains information of a vulnerable file and where the vulnerability was found
 type VulnerableFile struct {
-	FileName         string      `json:"file_name"`
-	SimilarityID     string      `json:"similarity_id"`
-	OldSimilarityID  string      `json:"old_similarity_id,omitempty"`
-	Line             int         `json:"line"`
-	VulnLines        *[]CodeLine `json:"-"`
-	ResourceType     string      `json:"resource_type,omitempty"`
-	ResourceName     string      `json:"resource_name,omitempty"`
-	IssueType        IssueType   `json:"issue_type"`
-	SearchKey        string      `json:"search_key"`
-	SearchLine       int         `json:"search_line"`
-	SearchValue      string      `json:"search_value"`
-	KeyExpectedValue string      `json:"expected_value"`
-	KeyActualValue   string      `json:"actual_value"`
-	Value            *string     `json:"value,omitempty"`
-	Remediation      string      `json:"remediation,omitempty"`
-	RemediationType  string      `json:"remediation_type,omitempty"`
+	FileName         string                 `json:"file_name"`
+	SimilarityID     string                 `json:"similarity_id"`
+	OldSimilarityID  string                 `json:"old_similarity_id,omitempty"`
+	Line             int                    `json:"line"`
+	VulnLines        *[]CodeLine            `json:"-"`
+	ResourceType     string                 `json:"resource_type,omitempty"`
+	ResourceName     string                 `json:"resource_name,omitempty"`
+	IssueType        IssueType              `json:"issue_type"`
+	SearchKey        string                 `json:"search_key"`
+	SearchLine       int                    `json:"search_line"`
+	SearchValue      string                 `json:"search_value"`
+	KeyExpectedValue string                 `json:"expected_value"`
+	KeyActualValue   string                 `json:"actual_value"`
+	Value            *string                `json:"value,omitempty"`
+	Remediation      string                 `json:"remediation,omitempty"`
+	RemediationType  string                 `json:"remediation_type,omitempty"`
+	ConfidenceScore  int                    `json:"confidence_score"`
+	ConfidenceTier   ConfidenceTier         `json:"confidence_tier"`
+	ConfidenceReach  ConfidenceReachability `json:"confidence_reachability"`
+	EvidenceCount    int                    `json:"evidence_count"`
+	Contradiction    bool                   `json:"contradiction"`
+	ResourceRepeats  int                    `json:"resource_repeats"`
 }
 
 // QueryResult contains a query that tested positive ID, name, severity and a list of files that tested vulnerable
@@ -62,6 +68,8 @@ type QueryResult struct {
 	CISBenchmarkName            string           `json:"cis_benchmark_name,omitempty"`
 	CISBenchmarkVersion         string           `json:"cis_benchmark_version,omitempty"`
 	Files                       []VulnerableFile `json:"files"`
+	ConfidenceTier              ConfidenceTier   `json:"confidence_tier"`
+	ConfidenceScore             int              `json:"confidence_score"`
 }
 
 // QueryResultSlice is a slice of QueryResult
@@ -100,10 +108,13 @@ type Summary struct {
 	Counters
 	SeveritySummary
 	Times
-	ScannedPaths []string          `json:"paths"`
-	Queries      QueryResultSlice  `json:"queries"`
-	Bom          QueryResultSlice  `json:"bill_of_materials,omitempty"`
-	FilePaths    map[string]string `json:"-"`
+	ScannedPaths         []string           `json:"paths"`
+	Queries              QueryResultSlice   `json:"queries"`
+	Bom                  QueryResultSlice   `json:"bill_of_materials,omitempty"`
+	FilePaths            map[string]string  `json:"-"`
+	ConfidenceTable      ConfidenceTable    `json:"confidence_table"`
+	ConfidenceCounters   ConfidenceCounters `json:"confidence_counters"`
+	LowConfidenceQueries QueryResultSlice   `json:"low_confidence_queries,omitempty"`
 }
 
 // PathParameters - structure wraps the required fields for temporary path translation

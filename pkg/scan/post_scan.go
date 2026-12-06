@@ -9,6 +9,7 @@ import (
 	"time"
 
 	consoleHelpers "github.com/Checkmarx/kics/v2/internal/console/helpers"
+	"github.com/Checkmarx/kics/v2/pkg/confidence"
 	"github.com/Checkmarx/kics/v2/pkg/engine/provider"
 	"github.com/Checkmarx/kics/v2/pkg/model"
 	consolePrinter "github.com/Checkmarx/kics/v2/pkg/printer"
@@ -30,6 +31,9 @@ func (c *Client) getSummary(results []model.Vulnerability, end time.Time, pathPa
 	}
 
 	summary := model.CreateSummary(&counters, results, c.ScanParams.ScanID, pathParameters.PathExtractionMap, c.Tracker.Version)
+	// Tier every result by evidence strength and path reachability, sort them and
+	// build the low confidence isolation bucket before any output is produced.
+	confidence.Apply(&summary)
 	summary.Times = model.Times{
 		Start: c.ScanStartTime,
 		End:   end,
