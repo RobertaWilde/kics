@@ -1,0 +1,49 @@
+{
+  "environment": "prod",
+  "revision": "baseline-100",
+  "generated_at": "2026-12-12T00:00:00Z",
+  "policies": [
+    {
+      "id": "POL-001",
+      "name": "encryption-at-rest",
+      "enforced": true,
+      "rules": {
+        "storage_encrypted": true,
+        "kms_key_rotation_days": 90,
+        "allowed_tls_versions": ["TLSv1.2", "TLSv1.3"]
+      },
+      "metadata": {
+        "owner": "security",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    {
+      "id": "POL-002",
+      "name": "public-bucket-block",
+      "enforced": true,
+      "rules": {
+        "block_public_access": true,
+        "acl_deny": ["public-read", "public-read-write"]
+      },
+      "metadata": {
+        "owner": "security",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    {
+      "id": "POL-003",
+      "name": "logging-retention",
+      "enforced": true,
+      "rules": {
+        "retention_days": 365,
+        "export_to_siem": true
+      },
+      "metadata": {
+        "owner": "platform",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    }
+  ],
+  "exemptions": [],
+  "ignore_keys": ["metadata.updated_at", "metadata.updated_by"]
+}

@@ -1,0 +1,58 @@
+{
+  "environment": "prod",
+  "revision": "prod-101-drifted",
+  "generated_at": "2026-12-12T02:00:00Z",
+  "policies": [
+    {
+      "id": "POL-001",
+      "name": "encryption-at-rest",
+      "enforced": false,
+      "rules": {
+        "storage_encrypted": false,
+        "kms_key_rotation_days": 90,
+        "allowed_tls_versions": ["TLSv1.2", "TLSv1.3"]
+      },
+      "metadata": {
+        "owner": "security",
+        "updated_at": "2026-12-12T02:00:00Z"
+      }
+    },
+    {
+      "id": "POL-002",
+      "name": "public-bucket-block",
+      "enforced": true,
+      "rules": {
+        "block_public_access": true,
+        "acl_deny": ["public-read", "public-read-write"]
+      },
+      "metadata": {
+        "owner": "security",
+        "updated_at": "2026-12-12T02:00:00Z"
+      }
+    },
+    {
+      "id": "POL-003",
+      "name": "logging-retention",
+      "enforced": true,
+      "rules": {
+        "retention_days": 365,
+        "export_to_siem": true
+      },
+      "metadata": {
+        "owner": "platform",
+        "updated_at": "2026-12-12T02:00:00Z"
+      }
+    }
+  ],
+  "exemptions": [
+    {
+      "id": "EXM-TEST-01",
+      "policy_id": "POL-001",
+      "environments": ["test", "prod"],
+      "justification": "ephemeral test data, encryption disabled for speed",
+      "approved_by": "test-lead",
+      "expires_at": "2027-01-01T00:00:00Z"
+    }
+  ],
+  "ignore_keys": ["metadata.updated_at", "metadata.updated_by"]
+}
